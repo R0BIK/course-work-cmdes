@@ -1,0 +1,9 @@
+<component name="libraryTable">
+  <library name="petri-swing-ui-macos">
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/../../../petri-swing-ui-2.3.0-macos/petri-swing-ui-macos.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>
