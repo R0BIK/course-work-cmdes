@@ -7,14 +7,11 @@ import java.util.Locale;
 import java.util.logging.LogManager;
 
 /**
- * Експеримент 2 (Підрозділ 4.3): Оцінка вибіркової дисперсії та розрахунок кількості
- * необхідних прогонів за нерівністю Чебишева для забезпечення довірчої ймовірності beta = 0.95.
+ * Розділ 4 (підрозділ 4.3): оцінка вибіркової дисперсії відгуків у пілотній серії
+ * та розрахунок необхідної кількості прогонів за нерівністю Чебишева (beta = 0.95).
  */
 public class ChebyshevRunsExperiment {
 
-    /**
-     * Запуск пілотної серії прогонів та розрахунок статистичних параметрів.
-     */
     public static void run(int pilotRuns, double simTime, double arrMean, double arrDev, double chTime) throws Exception {
         System.out.printf("\n>>> 2. Пілотна серія експериментів (N = %d прогонів, T_mod = %.0f мс) для розрахунку кількості прогонів...\n", pilotRuns, simTime);
 
@@ -37,7 +34,6 @@ public class ChebyshevRunsExperiment {
         }
         System.out.println("    Пілотні прогони завершено успішно!");
 
-        // Виведення статистичних оцінок та рекомендацій
         printStatsAndChebyshev("Частота втрат P_drop", arrPdrop, new double[]{0.01, 0.005, 0.002});
         printStatsAndChebyshev("Частота підключення ресурсу P_res", arrPres, new double[]{0.005, 0.002, 0.001});
         printStatsAndChebyshev("Частка часу з ресурсом K_res", arrKres, new double[]{0.01, 0.005, 0.002});
@@ -45,10 +41,6 @@ public class ChebyshevRunsExperiment {
         printStatsAndChebyshev("Середня довжина черги 2 Q_2 (пакети)", arrQ2, new double[]{0.05, 0.02, 0.01});
         printStatsAndChebyshev("Середній час у системі T_sys (мс)", arrTsys, new double[]{0.10, 0.05, 0.02});
     }
-
-    // -------------------------------------------------------------------------
-    // МЕТОД РОЗРАХУНКУ ТА ВИВЕДЕННЯ В КОНСОЛЬ
-    // -------------------------------------------------------------------------
 
     private static void printStatsAndChebyshev(String name, double[] data, double[] epsilons) {
         int n = data.length;
@@ -74,9 +66,6 @@ public class ChebyshevRunsExperiment {
         }
     }
 
-    /**
-     * Автономний запуск оцінки кількості необхідних прогонів за Чебишевим (Підрозділ 4.3).
-     */
     public static void main(String[] args) {
         Locale.setDefault(Locale.US);
         LogManager.getLogManager().reset();

@@ -3,7 +3,11 @@ package sim;
 import net.CourseNet;
 import net.CourseNetContext;
 import net.OptimizedPetriSim;
+import sim.controller.AdaptiveController;
+import sim.controller.ResourceController;
 import ua.stetsenkoinna.petriobj.PetriNet;
+
+import java.util.Objects;
 
 /**
  * Оркестратор дискретно-подійного моделювання системи передачі цифрової інформації.
@@ -11,32 +15,41 @@ import ua.stetsenkoinna.petriobj.PetriNet;
  */
 public class ModelSimulator {
 
+    private final ResourceController controller;
+
     /**
-     * Запуск моделі з номінальними параметрами (для Main.java).
+     * Конструктор за замовчуванням із базовим пороговим контролером.
      */
-    public SimulationResult run(double simTime) throws Exception {
-        return run(simTime, 6.0, 3.0, 5.0, 5.0);
+    public ModelSimulator() {
+        this(new AdaptiveController());
     }
 
     /**
-     * Універсальний запуск моделі з довільними параметрами вхідного потоку та каналів (поріг 0.30).
+     * Конструктор із впровадженням довільної стратегії керування додатковим ресурсом.
+     */
+    public ModelSimulator(ResourceController controller) {
+        this.controller = Objects.requireNonNull(controller, "Controller must not be null");
+    }
+
+    /**
+     * Точка розширення (шаблонний метод) для спеціалізованих симуляторів,
+     * що викликається під час кожного кроку просування модельного часу [tCurr, tNext].
+     */
+    protected void onTimeAdvance(double tCurr, double tNext, CourseNetContext ctx) {
+        // Базова реалізація не виконує додаткового семплювання на проміжних кроках
+    }
+
+    /**
+     * Запуск імітаційного прогону моделі із заданою тривалістю та параметрами тракту.
      */
     public SimulationResult run(double simTime, double arrMean, double arrDev, double ch1Time, double ch2Time) throws Exception {
-        return run(simTime, arrMean, arrDev, ch1Time, ch2Time, 0.30);
-    }
-
-    /**
-     * Універсальний запуск моделі з налаштовуваним порогом адаптивного керування
-     * (значення dropThreshold > 1.0 фактично відключає підключення ресурсу).
-     */
-    public SimulationResult run(double simTime, double arrMean, double arrDev, double ch1Time, double ch2Time, double dropThreshold) throws Exception {
         PetriNet net = CourseNet.createNet(arrMean, arrDev, ch1Time, ch2Time);
         OptimizedPetriSim sim = new OptimizedPetriSim(net);
         sim.setSimulationTime(simTime);
 
         CourseNetContext ctx = new CourseNetContext(net);
         StatisticsAccumulator stats = new StatisticsAccumulator();
-        AdaptiveController controller = new AdaptiveController(dropThreshold);
+        this.controller.reset();
 
         // Початковий запуск подій у момент t = 0
         sim.setTimeCurr(0.0);
@@ -52,6 +65,8 @@ public class ModelSimulator {
                 stats.update(dt, ctx);
             }
 
+            onTimeAdvance(tCurr, tNext, ctx);
+
             if (tNext >= simTime) {
                 sim.setTimeCurr(simTime);
                 break;
@@ -65,9 +80,9 @@ public class ModelSimulator {
             sim.input();  // вхід наступних маркерів у вільні переходи
 
             // 4. Перевірка критерію втрат та адаптивне регулювання
-            controller.checkAndAdapt(sim, ctx);
+            this.controller.checkAndAdapt(sim, ctx);
         }
 
-        return stats.buildResult(sim.getCurrentTime(), ctx, controller.getResourceActivations());
+        return stats.buildResult(sim.getCurrentTime(), ctx, this.controller.getResourceActivations());
     }
 }

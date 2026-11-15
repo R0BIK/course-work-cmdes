@@ -10,9 +10,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Виконавець верифікаційних сценаріїв моделі.
- * Забезпечує послідовний прогін тестів з різними режимами навантаження,
- * експорт детальної статистики у CSV-файл та зведене виведення в консоль.
+ * Розділ 3 (підрозділ 3.5): виконавець серії верифікаційних запусків моделі,
+ * який формує зведену таблицю в консолі та експортує детальні метрики у CSV.
  */
 public class ModelVerifier {
 
@@ -26,9 +25,6 @@ public class ModelVerifier {
         }
     }
 
-    /**
-     * Запуск списку тестів із заданим модельним часом та збереженням у CSV.
-     */
     public static List<VerificationRecord> run(List<VerificationTestCase> testCases, double simTime, String csvFileName) throws Exception {
         System.out.printf(">>> Запуск серії тестів верифікації моделі (%d режимів, T_mod = %.0f мс)...\n",
                 testCases.size(), simTime);
@@ -43,20 +39,14 @@ public class ModelVerifier {
             System.out.println("Готово!");
         }
 
-        // Експорт у CSV-файл
         if (csvFileName != null && !csvFileName.isEmpty()) {
             exportToCsv(records, csvFileName);
+        } else {
+            printSummaryTable(records);
         }
-
-        // Табличне виведення у консоль
-        printSummaryTable(records);
 
         return records;
     }
-
-    // -------------------------------------------------------------------------
-    // МЕТОДИ ЕКСПОРТУ В CSV ТА ВИВЕДЕННЯ В КОНСОЛЬ
-    // -------------------------------------------------------------------------
 
     private static void exportToCsv(List<VerificationRecord> records, String csvFileName) {
         try (PrintWriter writer = new PrintWriter(new FileWriter(csvFileName))) {
