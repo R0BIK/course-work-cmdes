@@ -4,62 +4,87 @@ import java.util.Locale;
 import java.util.logging.LogManager;
 
 /**
- * Точка входу для експериментальних досліджень (Розділ 4).
- * Задає всі необхідні параметри (контрольні точки, тривалості, кількості прогонів,
- * параметри вхідного потоку і каналів) та координує запуск експериментів.
+ * Координатор та точка входу для експериментальних досліджень (Розділ 4).
+ * Забезпечує декомпозицію та послідовне виконання трьох етапів дослідження:
+ * 1. Оцінка тривалості перехідного періоду (Підрозділ 4.2);
+ * 2. Розрахунок необхідної кількості прогонів за Чебишевим (Підрозділ 4.3);
+ * 3. Планування та проведення повного факторного експерименту 2^3 (Підрозділ 4.4).
  */
 public class ExperimentRunner {
 
-    // 1. Параметри дослідження перехідного періоду (Підрозділ 4.2)
-    private static final double[] TRANSIENT_CHECKPOINTS = {
-            1000.0, 2000.0, 5000.0, 10000.0, 20000.0, 50000.0, 100000.0, 200000.0, 500000.0
-    };
-    private static final int TRANSIENT_RUNS = 5;
-
-    // 2. Параметри пілотної серії за нерівністю Чебишева (Підрозділ 4.3)
-    private static final int PILOT_RUNS = 20;
-    private static final double PILOT_SIM_TIME = 100000.0;
-
-    // 3. Номінальні параметри системи для експериментів
-    private static final double ARR_MEAN = 6.0;
-    private static final double ARR_DEV = 3.0;
-    private static final double CH_TIME = 5.0;
-
     /**
-     * Запуск повного циклу експериментальних досліджень.
+     * Етап 1 (Підрозділ 4.2): Дослідження динаміки перехідного періоду системи.
+     * Задає часові зрізи та запускає серію трас для визначення моменту стабілізації відгуків.
      */
-    public static void runAll() {
-        Locale.setDefault(Locale.US);
-        LogManager.getLogManager().reset();
-
-        System.out.println("ЕКСПЕРИМЕНТАЛЬНЕ ДОСЛІДЖЕННЯ УМОВ МОДЕЛЮВАННЯ (РОЗДІЛ 4)");
+    public static void runTransientPeriodExperiment() {
+        double[] checkpoints = {
+                1000.0, 2000.0, 5000.0, 10000.0, 20000.0, 50000.0, 100000.0, 200000.0, 500000.0
+        };
+        int runsCount = 5;
+        double arrMean = 6.0;
+        double arrDev = 3.0;
+        double chTime = 5.0;
 
         try {
-            // Експеримент 1. Дослідження динаміки перехідного періоду
-            TransientPeriodExperiment.run(
-                    TRANSIENT_CHECKPOINTS,
-                    TRANSIENT_RUNS,
-                    ARR_MEAN,
-                    ARR_DEV,
-                    CH_TIME
-            );
-
-            // Експеримент 2. Оцінка вибіркової дисперсії та розрахунок кількості прогонів
-            ChebyshevRunsExperiment.run(
-                    PILOT_RUNS,
-                    PILOT_SIM_TIME,
-                    ARR_MEAN,
-                    ARR_DEV,
-                    CH_TIME
-            );
-
+            TransientPeriodExperiment.run(checkpoints, runsCount, arrMean, arrDev, chTime);
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
     /**
-     * Можливість автономного запуску пакету експериментів безпосередньо з цього класу.
+     * Етап 2 (Підрозділ 4.3): Оцінка вибіркової дисперсії та розрахунок кількості прогонів.
+     * На основі знайденого на першому етапі T_mod = 100 000 мс виконує пілотну серію дослідів
+     * для визначення необхідного обсягу вибірки p за нерівністю Чебишева (beta = 0.95).
+     */
+    public static void runChebyshevRunsExperiment() {
+        int pilotRuns = 20;
+        double simTime = 100000.0;
+        double arrMean = 6.0;
+        double arrDev = 3.0;
+        double chTime = 5.0;
+
+        try {
+            ChebyshevRunsExperiment.run(pilotRuns, simTime, arrMean, arrDev, chTime);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Етап 3 (Підрозділ 4.4): Планування та проведення повного факторного експерименту 2^3.
+     * Використовує визначені на попередніх кроках умови (T_mod = 100 000 мс, p = 10 прогонів)
+     * для побудови регресійних моделей залежності відгуків від параметрів входу і каналів.
+     */
+    public static void runFactorialDesignExperiment() {
+        int replications = 10;
+        double simTime = 100000.0;
+
+        try {
+            FactorialDesignExperiment.run(replications, simTime);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Послідовний запуск повного циклу експериментальних досліджень Розділу 4.
+     */
+    public static void runAll() {
+        Locale.setDefault(Locale.US);
+        LogManager.getLogManager().reset();
+
+        System.out.println("================================================================================");
+        System.out.println("   ЕКСПЕРИМЕНТАЛЬНЕ ДОСЛІДЖЕННЯ УМОВ МОДЕЛЮВАННЯ (РОЗДІЛ 4)");
+        System.out.println("================================================================================\n");
+
+        runTransientPeriodExperiment();
+        runChebyshevRunsExperiment();
+        runFactorialDesignExperiment();
+    }
+
+    /**
+     * Можливість автономного запуску з цього класу.
      */
     public static void main(String[] args) {
         runAll();

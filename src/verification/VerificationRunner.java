@@ -40,11 +40,6 @@ public class VerificationRunner {
 
         try {
             ModelVerifier.run(TEST_CASES, SIM_TIME, CSV_FILE_NAME);
-
-            System.out.println("\n================================================================================");
-            System.out.println("   ВЕРИФІКАЦІЮ МОДЕЛІ ЗАВЕРШЕНО УСПІШНО!");
-            System.out.println("================================================================================");
-
         } catch (Exception e) {
             e.printStackTrace();
         }
