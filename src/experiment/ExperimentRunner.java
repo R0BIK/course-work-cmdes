@@ -5,28 +5,27 @@ import java.util.logging.LogManager;
 
 /**
  * Координатор та точка входу для експериментальних досліджень (Розділ 4).
- * Забезпечує декомпозицію та послідовне виконання трьох етапів дослідження:
+ * Забезпечує послідовне виконання чотирьох етапів дослідження:
  * 1. Оцінка тривалості перехідного періоду (Підрозділ 4.2);
  * 2. Розрахунок необхідної кількості прогонів за Чебишевим (Підрозділ 4.3);
- * 3. Планування та проведення повного факторного експерименту 2^3 (Підрозділ 4.4).
+ * 3. Аналіз номінального режиму та визначення меж стійкості (Підрозділ 4.4);
+ * 4. Повний факторний експеримент 2^3 (Підрозділ 4.5).
  */
 public class ExperimentRunner {
 
     /**
      * Етап 1 (Підрозділ 4.2): Дослідження динаміки перехідного періоду системи.
-     * Задає часові зрізи та запускає серію трас для визначення моменту стабілізації відгуків.
      */
     public static void runTransientPeriodExperiment() {
-        double[] checkpoints = {
-                1000.0, 2000.0, 5000.0, 10000.0, 20000.0, 50000.0, 100000.0, 200000.0, 500000.0
-        };
+        double maxTime = 100000.0;
+        double step = 10.0;
         int runsCount = 5;
         double arrMean = 6.0;
         double arrDev = 3.0;
         double chTime = 5.0;
 
         try {
-            TransientPeriodExperiment.run(checkpoints, runsCount, arrMean, arrDev, chTime);
+            TransientPeriodExperiment.run(maxTime, step, runsCount, arrMean, arrDev, chTime);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -34,12 +33,12 @@ public class ExperimentRunner {
 
     /**
      * Етап 2 (Підрозділ 4.3): Оцінка вибіркової дисперсії та розрахунок кількості прогонів.
-     * На основі знайденого на першому етапі T_mod = 100 000 мс виконує пілотну серію дослідів
+     * На основі знайденого на першому етапі T_mod = 30 000 мс виконує пілотну серію дослідів
      * для визначення необхідного обсягу вибірки p за нерівністю Чебишева (beta = 0.95).
      */
     public static void runChebyshevRunsExperiment() {
         int pilotRuns = 20;
-        double simTime = 100000.0;
+        double simTime = 30000.0;
         double arrMean = 6.0;
         double arrDev = 3.0;
         double chTime = 5.0;
@@ -52,13 +51,27 @@ public class ExperimentRunner {
     }
 
     /**
-     * Етап 3 (Підрозділ 4.4): Планування та проведення повного факторного експерименту 2^3.
-     * Використовує визначені на попередніх кроках умови (T_mod = 100 000 мс, p = 10 прогонів)
+     * Етап 3 (Підрозділ 4.4): Аналіз номінального режиму та сканування меж стійкості.
+     */
+    public static void runStabilityBoundaryExperiment() {
+        int replications = 20;
+        double simTime = 30000.0;
+
+        try {
+            StabilityBoundaryExperiment.run(replications, simTime);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Етап 4 (Підрозділ 4.5): Планування та проведення повного факторного експерименту 2^3.
+     * Використовує визначені на попередніх кроках умови (T_mod = 30 000 мс, p = 20 прогонів)
      * для побудови регресійних моделей залежності відгуків від параметрів входу і каналів.
      */
     public static void runFactorialDesignExperiment() {
-        int replications = 10;
-        double simTime = 100000.0;
+        int replications = 20;
+        double simTime = 30000.0;
 
         try {
             FactorialDesignExperiment.run(replications, simTime);
@@ -78,8 +91,9 @@ public class ExperimentRunner {
         System.out.println("   ЕКСПЕРИМЕНТАЛЬНЕ ДОСЛІДЖЕННЯ УМОВ МОДЕЛЮВАННЯ (РОЗДІЛ 4)");
         System.out.println("================================================================================\n");
 
-        runTransientPeriodExperiment();
+//        runTransientPeriodExperiment();
         runChebyshevRunsExperiment();
+        runStabilityBoundaryExperiment();
         runFactorialDesignExperiment();
     }
 

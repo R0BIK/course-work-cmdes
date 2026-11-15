@@ -4,24 +4,37 @@ import net.CourseNet;
 import net.CourseNetContext;
 import net.OptimizedPetriSim;
 import sim.AdaptiveController;
-import sim.SimulationResult;
 import sim.StatisticsAccumulator;
 import ua.stetsenkoinna.petriobj.PetriNet;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.util.Locale;
+import java.util.logging.LogManager;
 
 /**
  * Експеримент 1 (Підрозділ 4.2): Дослідження тривалості перехідного періоду.
- * Виконує серію незалежних прогонів зі збереженням проміжних відгуків
- * на контрольних часових точках та оцінює збіжність P_drop і T_sys.
+ * Виконує 5 незалежних прогонів до 100 000 мс із фіксацією статистики кожні 10 мс
+ * за стандартними номінальними параметрами завдання (T_arr = 6.0, T_dev = 3.0, T_ch = 5.0).
+ * Записує всі дані у файл transient_pdrop_runs.csv без виведення в консоль.
  */
 public class TransientPeriodExperiment {
 
+    private static final double DEFAULT_MAX_TIME = 100000.0; // 100 000 мс
+    private static final double DEFAULT_STEP = 10.0;         // крок 10 мс
+    private static final int DEFAULT_RUNS = 5;               // 5 прогонів
+    private static final String CSV_FILE = "transient_pdrop_runs.csv";
+
+    // Стандартні номінальні параметри за умовою завдання
+    private static final double DEFAULT_ARR_MEAN = 6.0;
+    private static final double DEFAULT_ARR_DEV = 3.0;
+    private static final double DEFAULT_CH_TIME = 5.0;
+
     /**
-     * Послідовний запуск однієї реалізації моделі зі збереженням зрізів статистики на контрольних точках.
+     * Послідовний запуск однієї реалізації моделі з фіксацією P_drop на кожному кроці step.
      */
-    public static List<SimulationResult> runTrajectory(double[] checkpoints, double arrMean, double arrDev, double chTime) throws Exception {
+    public static double[] runTrajectoryPoints(double maxTime, double step, double arrMean, double arrDev, double chTime) throws Exception {
         PetriNet net = CourseNet.createNet(arrMean, arrDev, chTime, chTime);
         OptimizedPetriSim sim = new OptimizedPetriSim(net);
 
@@ -29,12 +42,14 @@ public class TransientPeriodExperiment {
         StatisticsAccumulator stats = new StatisticsAccumulator();
         AdaptiveController controller = new AdaptiveController(0.30);
 
-        List<SimulationResult> snapshots = new ArrayList<>();
+        int numPoints = (int) (maxTime / step);
+        double[] drops = new double[numPoints];
 
         sim.setTimeCurr(0.0);
         sim.input();
 
-        for (double targetCp : checkpoints) {
+        for (int i = 0; i < numPoints; i++) {
+            double targetCp = (i + 1) * step;
             sim.setSimulationTime(targetCp);
 
             while (sim.getCurrentTime() < targetCp) {
@@ -57,78 +72,62 @@ public class TransientPeriodExperiment {
                 controller.checkAndAdapt(sim, ctx);
             }
 
-            snapshots.add(stats.buildResult(targetCp, ctx, controller.getResourceActivations()));
+            int finalSuccess = ctx.pSuccess.getMark();
+            int finalDropped = ctx.pDropped.getMark();
+            int finalTotal = finalSuccess + finalDropped;
+            drops[i] = (finalTotal > 0) ? (double) finalDropped / finalTotal : 0.0;
         }
 
-        return snapshots;
+        return drops;
     }
 
     /**
-     * Запуск серії прогонів та аналіз динаміки перехідного періоду.
+     * Запуск 5 прогонів та тихе збереження даних у CSV (без виведення в консоль).
      */
-    public static void run(double[] checkpoints, int runsCount, double arrMean, double arrDev, double chTime) throws Exception {
-        System.out.printf(">>> 1. Дослідження динаміки перехідного періоду (%d прогонів, номінальний режим)...\n", runsCount);
-        List<List<SimulationResult>> allRuns = new ArrayList<>();
+    public static void run(double maxTime, double step, int runsCount, double arrMean, double arrDev, double chTime) throws Exception {
+        Locale.setDefault(Locale.US);
+        LogManager.getLogManager().reset();
 
-        for (int r = 1; r <= runsCount; r++) {
-            System.out.printf("    Виконується траса %d з %d ... ", r, runsCount);
-            List<SimulationResult> trajectory = runTrajectory(checkpoints, arrMean, arrDev, chTime);
-            allRuns.add(trajectory);
-            System.out.println("Готово!");
+        int numPoints = (int) (maxTime / step);
+        double[][] allRuns = new double[runsCount][numPoints];
+
+        for (int r = 0; r < runsCount; r++) {
+            allRuns[r] = runTrajectoryPoints(maxTime, step, arrMean, arrDev, chTime);
         }
 
-        printConvergenceResults(checkpoints, allRuns, runsCount);
+        File outFile = new File(CSV_FILE);
+        try (PrintWriter pw = new PrintWriter(new FileWriter(outFile))) {
+            pw.println("Time,Run1,Run2,Run3,Run4,Run5,Mean");
+            for (int i = 0; i < numPoints; i++) {
+                double t = (i + 1) * step;
+                double sum = 0.0;
+                for (int r = 0; r < runsCount; r++) {
+                    sum += allRuns[r][i];
+                }
+                double mean = sum / runsCount;
+
+                pw.printf(Locale.US, "%.1f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f\n",
+                        t, allRuns[0][i], allRuns[1][i], allRuns[2][i], allRuns[3][i], allRuns[4][i], mean);
+            }
+        }
     }
 
-    // -------------------------------------------------------------------------
-    // МЕТОДИ ВИВЕДЕННЯ РЕЗУЛЬТАТІВ У КОНСОЛЬ
-    // -------------------------------------------------------------------------
+    /**
+     * Сумісність виклику зі старим інтерфейсом.
+     */
+    public static void run(double[] checkpoints, int runsCount, double arrMean, double arrDev, double chTime) throws Exception {
+        double maxTime = (checkpoints != null && checkpoints.length > 0) ? checkpoints[checkpoints.length - 1] : DEFAULT_MAX_TIME;
+        run(maxTime, DEFAULT_STEP, runsCount, arrMean, arrDev, chTime);
+    }
 
-    private static void printConvergenceResults(double[] checkpoints, List<List<SimulationResult>> allRuns, int runsCount) {
-        // Таблиця сходимості для P_drop
-        System.out.println("\n--- Результати оцінки перехідного періоду за відгуком P_drop (частка втрат) ---");
-        System.out.printf("%-10s | %-8s %-8s %-8s %-8s %-8s | %-10s\n", "Час t, мс", "Прогін 1", "Прогін 2", "Прогін 3", "Прогін 4", "Прогін 5", "Різниця max-min");
-        System.out.println("-------------------------------------------------------------------------------");
-
-        for (int i = 0; i < checkpoints.length; i++) {
-            double t = checkpoints[i];
-            double minDrop = Double.MAX_VALUE, maxDrop = -Double.MAX_VALUE;
-            double[] drops = new double[runsCount];
-
-            for (int r = 0; r < runsCount; r++) {
-                SimulationResult snap = allRuns.get(r).get(i);
-                drops[r] = snap.dropRate;
-                if (drops[r] < minDrop) minDrop = drops[r];
-                if (drops[r] > maxDrop) maxDrop = drops[r];
-            }
-            double deltaDrop = maxDrop - minDrop;
-
-            System.out.printf("%-10.0f | %-8.4f %-8.4f %-8.4f %-8.4f %-8.4f | %-10.4f\n",
-                    t, drops[0], drops[1], drops[2], drops[3], drops[4], deltaDrop);
+    /**
+     * Автономний запуск дослідження перехідного періоду (Підрозділ 4.2).
+     */
+    public static void main(String[] args) {
+        try {
+            run(DEFAULT_MAX_TIME, DEFAULT_STEP, DEFAULT_RUNS, DEFAULT_ARR_MEAN, DEFAULT_ARR_DEV, DEFAULT_CH_TIME);
+        } catch (Exception e) {
+            e.printStackTrace();
         }
-        System.out.println("-------------------------------------------------------------------------------");
-
-        // Таблиця сходимості для T_sys
-        System.out.println("\n--- Результати оцінки перехідного періоду за відгуком T_sys (середній час у системі, мс) ---");
-        System.out.printf("%-10s | %-8s %-8s %-8s %-8s %-8s | %-10s\n", "Час t, мс", "Прогін 1", "Прогін 2", "Прогін 3", "Прогін 4", "Прогін 5", "Різниця max-min");
-        System.out.println("-------------------------------------------------------------------------------");
-
-        for (int i = 0; i < checkpoints.length; i++) {
-            double t = checkpoints[i];
-            double minTsys = Double.MAX_VALUE, maxTsys = -Double.MAX_VALUE;
-            double[] tsys = new double[runsCount];
-
-            for (int r = 0; r < runsCount; r++) {
-                SimulationResult snap = allRuns.get(r).get(i);
-                tsys[r] = snap.meanTimeInSystem;
-                if (tsys[r] < minTsys) minTsys = tsys[r];
-                if (tsys[r] > maxTsys) maxTsys = tsys[r];
-            }
-            double deltaTsys = maxTsys - minTsys;
-
-            System.out.printf("%-10.0f | %-8.2f %-8.2f %-8.2f %-8.2f %-8.2f | %-10.2f\n",
-                    t, tsys[0], tsys[1], tsys[2], tsys[3], tsys[4], deltaTsys);
-        }
-        System.out.println("-------------------------------------------------------------------------------");
     }
 }
