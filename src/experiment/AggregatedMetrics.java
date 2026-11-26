@@ -17,23 +17,31 @@ public record AggregatedMetrics(
         double activationsMean
 ) {
 
-    public static AggregatedMetrics evaluate(
+    public static SimulationResult[] collectReplications(
             ModelSimulator simulator, int pReplications, double simTime,
             double arrMean, double arrDev, double chTime) throws Exception {
+        SimulationResult[] runs = new SimulationResult[pReplications];
+        for (int i = 0; i < pReplications; i++) {
+            runs[i] = simulator.run(simTime, arrMean, arrDev, chTime, chTime);
+        }
+        return runs;
+    }
 
-        double[] drops = new double[pReplications];
-        double[] pResArr = new double[pReplications];
-        double[] kResArr = new double[pReplications];
-        double[] tSysArr = new double[pReplications];
-        double[] q1Arr = new double[pReplications];
+    public static AggregatedMetrics fromReplications(SimulationResult[] runs) {
+        int n = runs.length;
+        double[] drops = new double[n];
+        double[] pResArr = new double[n];
+        double[] kResArr = new double[n];
+        double[] tSysArr = new double[n];
+        double[] q1Arr = new double[n];
 
         double sumQ2 = 0.0;
         double sumRho1 = 0.0;
         double sumRho2 = 0.0;
         double sumAct = 0.0;
 
-        for (int i = 0; i < pReplications; i++) {
-            SimulationResult res = simulator.run(simTime, arrMean, arrDev, chTime, chTime);
+        for (int i = 0; i < n; i++) {
+            SimulationResult res = runs[i];
             drops[i] = res.dropRate;
             pResArr[i] = res.pRes;
             kResArr[i] = res.kRes;
@@ -52,11 +60,17 @@ public record AggregatedMetrics(
                 mean(kResArr), stdDev(kResArr),
                 mean(tSysArr), stdDev(tSysArr),
                 mean(q1Arr), stdDev(q1Arr),
-                sumQ2 / pReplications,
-                sumRho1 / pReplications,
-                sumRho2 / pReplications,
-                sumAct / pReplications
+                sumQ2 / n,
+                sumRho1 / n,
+                sumRho2 / n,
+                sumAct / n
         );
+    }
+
+    public static AggregatedMetrics evaluate(
+            ModelSimulator simulator, int pReplications, double simTime,
+            double arrMean, double arrDev, double chTime) throws Exception {
+        return fromReplications(collectReplications(simulator, pReplications, simTime, arrMean, arrDev, chTime));
     }
 
     private static double mean(double[] arr) {

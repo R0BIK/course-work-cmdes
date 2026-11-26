@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.logging.LogManager;
 
 /**
- * Розділ 3 (підрозділ 3.5): конфігурація тестових режимів навантаження
+ * Розділ 3 (підрозділ 3.6): конфігурація тестових режимів навантаження
  * та точка входу для запуску верифікації імітаційної моделі.
  */
 public class VerificationRunner {
@@ -15,10 +15,10 @@ public class VerificationRunner {
     private static final String CSV_FILE_NAME = "verification_results.csv";
 
     private static final List<VerificationTestCase> TEST_CASES = Arrays.asList(
-            new VerificationTestCase("Перевантаження", 4.0, 2.0, 5.0),
-            new VerificationTestCase("Номінальний", 6.0, 3.0, 5.0),
-            new VerificationTestCase("Помірний", 8.0, 3.0, 5.0),
-            new VerificationTestCase("Розріджений", 12.0, 4.0, 5.0),
+            new VerificationTestCase("Перевантаження системи", 4.0, 2.0, 5.0),
+            new VerificationTestCase("Номінальний режим", 6.0, 3.0, 5.0),
+            new VerificationTestCase("Помірне навантаження", 8.0, 3.0, 5.0),
+            new VerificationTestCase("Низьке навантаження", 12.0, 4.0, 5.0),
             new VerificationTestCase("Швидкі канали", 6.0, 3.0, 3.5),
             new VerificationTestCase("Повільні канали", 6.0, 3.0, 6.5)
     );
@@ -28,7 +28,7 @@ public class VerificationRunner {
         LogManager.getLogManager().reset();
 
         System.out.println("================================================================================");
-        System.out.println("   ВЕРИФІКАЦІЯ ІМІТАЦІЙНОЇ МОДЕЛІ (ПІДРОЗДІЛ 3.5)");
+        System.out.println("   ВЕРИФІКАЦІЯ ІМІТАЦІЙНОЇ МОДЕЛІ (ПІДРОЗДІЛ 3.6)");
         System.out.println("================================================================================\n");
 
         try {

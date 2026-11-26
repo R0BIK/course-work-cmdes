@@ -2,87 +2,127 @@ package sim;
 
 import net.CourseNet;
 import net.CourseNetContext;
-import net.OptimizedPetriSim;
-import sim.controller.AdaptiveController;
-import sim.controller.ResourceController;
 import ua.stetsenkoinna.petriobj.PetriNet;
+import ua.stetsenkoinna.petriobj.PetriObjModel;
+import ua.stetsenkoinna.petriobj.PetriSim;
+import ua.stetsenkoinna.petriobj.SimulationStatisticCollector;
 
-import java.util.Objects;
+import java.util.ArrayList;
 
 /**
- * Оркестратор дискретно-подійного моделювання системи передачі цифрової інформації.
- * Відповідає виключно за просування модельного часу та координацію фаз input/output.
+ * Оркестратор імітаційного прогону на базі стандартного рушія PetriObjModel бібліотеки Стеценко.
+ * Конфігурує вибірковий збір статистики та формує підсумковий SimulationResult із позицій мережі.
  */
 public class ModelSimulator {
 
-    private final ResourceController controller;
+    private final double boost1Time;
+    private final double boost2Time;
+    private final int lossWeight;
+    private final int successWeight;
+    private final int balanceOffset;
+    private final double timerLimit;
+    private final boolean resourceControlEnabled;
 
-    /**
-     * Конструктор за замовчуванням із базовим пороговим контролером.
-     */
     public ModelSimulator() {
-        this(new AdaptiveController());
+        this(
+                CourseNet.DEFAULT_BOOST_TIME,
+                CourseNet.DEFAULT_BOOST_TIME,
+                CourseNet.DEFAULT_LOSS_WEIGHT,
+                CourseNet.DEFAULT_SUCCESS_WEIGHT,
+                CourseNet.DEFAULT_BALANCE_OFFSET,
+                CourseNet.DEFAULT_TIMER_LIMIT,
+                true
+        );
     }
 
-    /**
-     * Конструктор із впровадженням довільної стратегії керування додатковим ресурсом.
-     */
-    public ModelSimulator(ResourceController controller) {
-        this.controller = Objects.requireNonNull(controller, "Controller must not be null");
+    public ModelSimulator(double boostTime, int lossWeight, int successWeight, boolean resourceControlEnabled) {
+        this(
+                boostTime, boostTime,
+                lossWeight, successWeight, CourseNet.DEFAULT_BALANCE_OFFSET,
+                CourseNet.DEFAULT_TIMER_LIMIT, resourceControlEnabled
+        );
     }
 
-    /**
-     * Точка розширення (шаблонний метод) для спеціалізованих симуляторів,
-     * що викликається під час кожного кроку просування модельного часу [tCurr, tNext].
-     */
-    protected void onTimeAdvance(double tCurr, double tNext, CourseNetContext ctx) {
-        // Базова реалізація не виконує додаткового семплювання на проміжних кроках
+    public ModelSimulator(double boost1Time, double boost2Time,
+                          int lossWeight, int successWeight, int balanceOffset,
+                          double timerLimit, boolean resourceControlEnabled) {
+        this.boost1Time = boost1Time;
+        this.boost2Time = boost2Time;
+        this.lossWeight = lossWeight;
+        this.successWeight = successWeight;
+        this.balanceOffset = balanceOffset;
+        this.timerLimit = timerLimit;
+        this.resourceControlEnabled = resourceControlEnabled;
     }
 
-    /**
-     * Запуск імітаційного прогону моделі із заданою тривалістю та параметрами тракту.
-     */
-    public SimulationResult run(double simTime, double arrMean, double arrDev, double ch1Time, double ch2Time) throws Exception {
-        PetriNet net = CourseNet.createNet(arrMean, arrDev, ch1Time, ch2Time);
-        OptimizedPetriSim sim = new OptimizedPetriSim(net);
-        sim.setSimulationTime(simTime);
+    public SimulationResult run(double simTime, double arrMean, double arrDev, double ch1Time, double ch2Time)
+            throws Exception {
+        return run(simTime, arrMean, arrDev, ch1Time, ch2Time, null);
+    }
+
+    public SimulationResult run(double simTime, double arrMean, double arrDev,
+                                double ch1Time, double ch2Time,
+                                SimulationStatisticCollector collector) throws Exception {
+        PetriNet net = CourseNet.createNet(
+                arrMean, arrDev,
+                ch1Time, ch2Time,
+                boost1Time, boost2Time,
+                lossWeight, successWeight, balanceOffset,
+                timerLimit, resourceControlEnabled
+        );
 
         CourseNetContext ctx = new CourseNetContext(net);
-        StatisticsAccumulator stats = new StatisticsAccumulator();
-        this.controller.reset();
+        PetriSim sim = new PetriSim(net);
+        ctx.configureTrackedStatistics(sim);
 
-        // Початковий запуск подій у момент t = 0
-        sim.setTimeCurr(0.0);
-        sim.input();
+        ArrayList<PetriSim> objects = new ArrayList<>(1);
+        objects.add(sim);
 
-        while (sim.getCurrentTime() < simTime) {
-            double tCurr = sim.getCurrentTime();
-            double tNext = Math.min(sim.getTimeMin(), simTime);
-            double dt = tNext - tCurr;
-
-            // 1. Акумуляція статистики на часовому кроці dt
-            if (dt > 0) {
-                stats.update(dt, ctx);
-            }
-
-            onTimeAdvance(tCurr, tNext, ctx);
-
-            if (tNext >= simTime) {
-                sim.setTimeCurr(simTime);
-                break;
-            }
-
-            // 2. Стрибок годинника до моменту найближчої події
-            sim.setTimeCurr(tNext);
-
-            // 3. Атомарні фази обробки подій
-            sim.output(); // вихід завершених пакетів або спрацьовування таймера
-            sim.input();  // вхід наступних маркерів у вільні переходи
-
-            // 4. Перевірка критерію втрат та адаптивне регулювання
-            this.controller.checkAndAdapt(sim, ctx);
+        PetriObjModel model = new PetriObjModel(objects);
+        model.setIsProtokol(false);
+        if (collector != null) {
+            model.setStatisticCollector(collector);
         }
 
-        return stats.buildResult(sim.getCurrentTime(), ctx, this.controller.getResourceActivations());
+        model.go(simTime);
+
+        return buildResult(simTime, ctx);
+    }
+
+    private static SimulationResult buildResult(double simTime, CourseNetContext ctx) {
+        int generated = ctx.pTotal.getMark();
+        int success = ctx.pSuccess.getMark();
+        int dropped = ctx.pDropped.getMark();
+        int totalProcessed = success + dropped;
+        int activations = ctx.pActivations.getMark();
+
+        double dropRate = (totalProcessed > 0) ? (double) dropped / totalProcessed : 0.0;
+        double pRes = (totalProcessed > 0) ? (double) activations / totalProcessed : 0.0;
+        double kRes = ctx.pResource.getMean();
+
+        double rho1 = 1.0 - ctx.pFree1.getMean();
+        double rho2 = 1.0 - ctx.pFree2.getMean();
+        double q1 = ctx.pQueue1.getMean();
+        double q2 = ctx.pQueue2.getMean();
+
+        double lambda = (simTime > 0) ? (double) generated / simTime : 0.0;
+        double meanTimeInSystem = (lambda > 0) ? (q1 + rho1 + q2 + rho2) / lambda : 0.0;
+
+        return new SimulationResult(
+                simTime,
+                generated,
+                totalProcessed,
+                success,
+                dropped,
+                dropRate,
+                activations,
+                pRes,
+                kRes,
+                rho1,
+                rho2,
+                q1,
+                q2,
+                meanTimeInSystem
+        );
     }
 }

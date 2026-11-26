@@ -1,7 +1,7 @@
 package experiment;
 
+import net.CourseNet;
 import sim.ModelSimulator;
-import sim.controller.DisabledController;
 
 import java.io.FileWriter;
 import java.io.PrintWriter;
@@ -9,14 +9,19 @@ import java.util.Locale;
 import java.util.logging.LogManager;
 
 /**
- * Розділ 4 (підрозділ 4.4): порівняння номінального режиму без адаптації та з керуванням,
- * а також однофакторне сканування меж стійкості системи за T_arr і T_ch із записом у CSV.
+ * Розділ 4 (підрозділ 4.4): порівняння номінального режиму без залучення ресурсу та з балансовим
+ * керуванням у мережі Петрі, а також однофакторне сканування меж стійкості за T_arr і T_ch.
  */
 public class StabilityBoundaryExperiment {
 
     public static void run(int pReplications, double simTime) throws Exception {
         Locale.setDefault(Locale.US);
-        ModelSimulator noControlSimulator = new ModelSimulator(new DisabledController());
+        ModelSimulator noControlSimulator = new ModelSimulator(
+                CourseNet.DEFAULT_BOOST_TIME,
+                CourseNet.DEFAULT_LOSS_WEIGHT,
+                CourseNet.DEFAULT_SUCCESS_WEIGHT,
+                false
+        );
         ModelSimulator simulator = new ModelSimulator();
 
         System.out.println("\n================================================================================");

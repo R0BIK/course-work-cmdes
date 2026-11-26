@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Розділ 3 (підрозділ 3.5): виконавець серії верифікаційних запусків моделі,
+ * Розділ 3 (підрозділ 3.6): виконавець серії верифікаційних запусків моделі,
  * який формує зведену таблицю в консолі та експортує детальні метрики у CSV.
  */
 public class ModelVerifier {
@@ -33,7 +33,7 @@ public class ModelVerifier {
         List<VerificationRecord> records = new ArrayList<>();
 
         for (VerificationTestCase tc : testCases) {
-            System.out.printf("    Виконується тест: %-18s ... ", tc.getName());
+            System.out.printf("    Виконується тест: %-24s ... ", tc.getName());
             SimulationResult res = simulator.run(simTime, tc.getArrMean(), tc.getArrDev(), tc.getChTime(), tc.getChTime());
             records.add(new VerificationRecord(tc, res));
             System.out.println("Готово!");
@@ -41,9 +41,8 @@ public class ModelVerifier {
 
         if (csvFileName != null && !csvFileName.isEmpty()) {
             exportToCsv(records, csvFileName);
-        } else {
-            printSummaryTable(records);
         }
+        printSummaryTable(records);
 
         return records;
     }
@@ -70,19 +69,20 @@ public class ModelVerifier {
 
     private static void printSummaryTable(List<VerificationRecord> records) {
         System.out.println("\n--- Зведені результати верифікації моделі ---");
-        System.out.printf("%-18s | %-7s %-7s %-7s | %-6s %-6s | %-7s\n",
-                "Режим", "P_drop", "P_res", "K_res", "rho1", "rho2", "T_sys");
-        System.out.println("-------------------------------------------------------------------------------");
+        System.out.printf("%-24s | %-7s %-6s %-7s %-7s | %-6s %-6s | %-7s\n",
+                "Режим", "P_drop", "N_act", "P_res", "K_res", "rho1", "rho2", "T_sys");
+        System.out.println("-------------------------------------------------------------------------------------------");
         for (VerificationRecord rec : records) {
-            System.out.printf(Locale.US, "%-18s | %-7.4f %-7.4f %-7.4f | %-6.3f %-6.3f | %-7.2f\n",
+            System.out.printf(Locale.US, "%-24s | %-7.4f %-6d %-7.4f %-7.4f | %-6.3f %-6.3f | %-7.2f\n",
                     rec.testCase.getName(),
                     rec.result.dropRate,
+                    rec.result.resourceActivations,
                     rec.result.pRes,
                     rec.result.kRes,
                     rec.result.rho1,
                     rec.result.rho2,
                     rec.result.meanTimeInSystem);
         }
-        System.out.println("-------------------------------------------------------------------------------");
+        System.out.println("-------------------------------------------------------------------------------------------");
     }
 }
