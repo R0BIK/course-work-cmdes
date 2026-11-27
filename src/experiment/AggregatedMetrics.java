@@ -2,6 +2,7 @@ package experiment;
 
 import sim.ModelSimulator;
 import sim.SimulationResult;
+import ua.stetsenkoinna.petriobj.PetriNet;
 
 /**
  * Розділи 4–5: спільний агрегатор статистичних оцінок (вибіркове середнє та СКВ)
@@ -17,12 +18,27 @@ public record AggregatedMetrics(
         double activationsMean
 ) {
 
+    @FunctionalInterface
+    public interface NetSupplier {
+        PetriNet create() throws Exception;
+    }
+
     public static SimulationResult[] collectReplications(
             ModelSimulator simulator, int pReplications, double simTime,
             double arrMean, double arrDev, double chTime) throws Exception {
         SimulationResult[] runs = new SimulationResult[pReplications];
         for (int i = 0; i < pReplications; i++) {
             runs[i] = simulator.run(simTime, arrMean, arrDev, chTime, chTime);
+        }
+        return runs;
+    }
+
+    public static SimulationResult[] collectReplications(
+            ModelSimulator simulator, int pReplications, double simTime,
+            NetSupplier netSupplier) throws Exception {
+        SimulationResult[] runs = new SimulationResult[pReplications];
+        for (int i = 0; i < pReplications; i++) {
+            runs[i] = simulator.run(simTime, netSupplier.create());
         }
         return runs;
     }
@@ -71,6 +87,12 @@ public record AggregatedMetrics(
             ModelSimulator simulator, int pReplications, double simTime,
             double arrMean, double arrDev, double chTime) throws Exception {
         return fromReplications(collectReplications(simulator, pReplications, simTime, arrMean, arrDev, chTime));
+    }
+
+    public static AggregatedMetrics evaluate(
+            ModelSimulator simulator, int pReplications, double simTime,
+            NetSupplier netSupplier) throws Exception {
+        return fromReplications(collectReplications(simulator, pReplications, simTime, netSupplier));
     }
 
     private static double mean(double[] arr) {

@@ -70,7 +70,15 @@ public class ModelSimulator {
                 lossWeight, successWeight, balanceOffset,
                 timerLimit, resourceControlEnabled
         );
+        return run(simTime, net, collector);
+    }
 
+    public SimulationResult run(double simTime, PetriNet net) throws Exception {
+        return run(simTime, net, null);
+    }
+
+    public SimulationResult run(double simTime, PetriNet net,
+                                SimulationStatisticCollector collector) throws Exception {
         CourseNetContext ctx = new CourseNetContext(net);
         PetriSim sim = new PetriSim(net);
         ctx.configureTrackedStatistics(sim);
