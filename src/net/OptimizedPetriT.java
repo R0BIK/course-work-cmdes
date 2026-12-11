@@ -30,7 +30,7 @@ public class OptimizedPetriT extends PetriT implements Cloneable, Serializable {
     @Override
     public double generateTimeServ() {
         double dev = getParamDeviation();
-        double mean = getParameter(); // використовуємо getParameter(), щоб уникнути взаємної рекурсії з getTimeServ()
+        double mean = getParameter();
         if (dev <= 0.0) {
             return mean;
         }
@@ -39,16 +39,16 @@ public class OptimizedPetriT extends PetriT implements Cloneable, Serializable {
 
     @Override
     public void changeMean(double a) {
-        // Порожня заглушка: завантаження каналів і ресурсу обчислюється через маркери позицій PetriP
+        // завантаження каналів і ресурсу обчислюється через маркери позицій PetriP
     }
 
     @Override
     public void setProbability(double p) {
-        // Порожня заглушка: конфлікти в моделі розв'язуються детерміновано за пріоритетами переходів
+        // конфлікти в моделі розв'язуються детерміновано за пріоритетами переходів
     }
 
     @Override
     public void setProbabilityParam(String paramName) {
-        // Порожня заглушка
+
     }
 }

@@ -9,10 +9,6 @@ import ua.stetsenkoinna.petriobj.SimulationStatisticCollector;
 
 import java.util.ArrayList;
 
-/**
- * Оркестратор імітаційного прогону на базі стандартного рушія PetriObjModel бібліотеки Стеценко.
- * Конфігурує вибірковий збір статистики та формує підсумковий SimulationResult із позицій мережі.
- */
 public class ModelSimulator {
 
     private final double boost1Time;

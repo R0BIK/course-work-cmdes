@@ -10,11 +10,6 @@ import ua.stetsenkoinna.petriobj.PetriT;
 
 import java.util.ArrayList;
 
-/**
- * Топологія стохастичної мережі Петрі системи передачі цифрової інформації (варіант В8).
- * Вся логіка обслуговування, контролю таймера (10.001 мс) та балансового керування
- * ресурсом (поріг втрат 30% через ваги 14:6) повністю інкапсульована в самій мережі.
- */
 public class CourseNet {
 
     public static final double DEFAULT_BOOST_TIME = 4.0;
@@ -22,17 +17,6 @@ public class CourseNet {
     public static final int DEFAULT_LOSS_WEIGHT = 14;
     public static final int DEFAULT_SUCCESS_WEIGHT = 6;
     public static final int DEFAULT_BALANCE_OFFSET = 1;
-
-    public static PetriNet createNet(double arrMean, double arrDev, double ch1Time, double ch2Time)
-            throws ExceptionInvalidNetStructure, ExceptionInvalidTimeDelay {
-        return createNet(
-                arrMean, arrDev,
-                ch1Time, ch2Time,
-                DEFAULT_BOOST_TIME, DEFAULT_BOOST_TIME,
-                DEFAULT_LOSS_WEIGHT, DEFAULT_SUCCESS_WEIGHT, DEFAULT_BALANCE_OFFSET,
-                DEFAULT_TIMER_LIMIT, true
-        );
-    }
 
     public static PetriNet createNet(double arrMean, double arrDev, double chTime, double boostTime,
                                      boolean resourceControlEnabled)
@@ -60,7 +44,6 @@ public class CourseNet {
         ArrayList<ArcIn> d_In = new ArrayList<>();
         ArrayList<ArcOut> d_Out = new ArrayList<>();
 
-        // Позиції мережі (19 шт.: 14 базових + 5 балансового керування ресурсом)
         d_P.add(new PetriP("Пакет прийшов", 0));                                   // 0
         d_P.add(new PetriP("Видалення таймерів", 0));                              // 1
         d_P.add(new PetriP("Активацій ресурсу", 0));                               // 2
@@ -81,7 +64,6 @@ public class CourseNet {
         d_P.add(new PetriP("Видалено пакетів", 0));                                // 17
         d_P.add(new PetriP("Успішних пакетів", 0));                                // 18
 
-        // Переходи мережі (12 шт.) з оптимізованим підкласом OptimizedPetriT
         PetriT tCh1 = new OptimizedPetriT("Канал 1", ch1Time);
         tCh1.setPriority(1);
         d_T.add(tCh1);                                                             // 0
@@ -116,7 +98,7 @@ public class CourseNet {
 
         PetriT tTimer = new OptimizedPetriT("Запуск таймера", timerLimit);
         tTimer.setPriority(0);
-        d_T.add(tTimer);                                                           // 8 (детермінований)
+        d_T.add(tTimer);                                                           // 8
 
         PetriT tBalance = new OptimizedPetriT("Баланс критерію", 0.0);
         tBalance.setPriority(3);
@@ -132,7 +114,7 @@ public class CourseNet {
         tArrival.setPriority(0);
         d_T.add(tArrival);                                                         // 11
 
-        // Вхідні дуги (звичайні та інформаційні)
+        // Вхідні дуги
         d_In.add(new ArcIn(d_P.get(3), d_T.get(0), 1));
         d_In.add(new ArcIn(d_P.get(7), d_T.get(0), 1));
         addInfArc(d_In, d_P.get(13), d_T.get(0));
